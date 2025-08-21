@@ -49,32 +49,34 @@ public class UsuariosServlet extends HttpServlet {
 	 */
 	protected void doGet(HttpServletRequest request, HttpServletResponse response)
 			throws ServletException, IOException {
-		
+
 		String accion = request.getParameter("accion");
 
 		switch (accion) {
-		    case "Registrar":
-		        registrarUsuario(request, response);
-		        break;
+		case "Registrar":
+			registrarUsuario(request, response);
+			break;
 
-		    case "Editar":
-		    	VerRegistros(request, response);  // aquí listamos los usuarios
-		        break;
+		case "Editar":
+			VerRegistros(request, response); // aquí listamos los usuarios
+			break;
 
-		    case "Eliminar":
-		        eliminarUsuario(request, response);
-		        break;
+		case "Eliminar":
+			eliminarUsuario(request, response);
+			break;
 
-		    case "Actualizar":
-		    	ActualizarUsuario(request, response);
-		        break;
+		case "Actualizar":
+			ActualizarUsuario(request, response);
+			break;
 
+		case "Iniciar sesión":
+			login(request, response);
+			break;
 
-		    default:
-		        response.getWriter().println("Acción no válida");
-		        break;
+		default:
+			response.getWriter().println("Acción no válida");
+			break;
 		}
-
 
 	}
 
@@ -88,7 +90,51 @@ public class UsuariosServlet extends HttpServlet {
 		doGet(request, response);
 	}
 
-	private void registrarUsuario(HttpServletRequest request, HttpServletResponse response) throws ServletException, IOException {
+	protected void login(HttpServletRequest request, HttpServletResponse response)
+	        throws ServletException, IOException {
+
+	    String cedula = request.getParameter("cedula");
+	    String contra = request.getParameter("contra");
+
+	    boolean loginExitoso = false;
+
+	    try {
+	        Conexion conn = new Conexion();
+	        Connection con = conn.obtener();
+
+	        String sql = "SELECT * FROM usuarios WHERE email = ? AND password = ?";
+	        PreparedStatement ps = con.prepareStatement(sql);
+	        ps.setString(1, cedula);
+	        ps.setString(2, contra); // En producción: usar hash, no texto plano
+
+	        ResultSet rs = ps.executeQuery();
+
+	        if (rs.next()) {
+	            loginExitoso = true;
+	        }
+
+	        rs.close();
+	        ps.close();
+	        con.close();
+
+	    } catch (Exception e) {
+	        // Muestra el error al navegador (solo para pruebas)
+	        response.setContentType("text/html;charset=UTF-8");
+	        response.getWriter().println("<div>Error al conectar a la base de datos: " + e.getMessage() + "</div>");
+	        return; // Importante: detener la ejecución si hay error
+	    }
+
+	    if (loginExitoso) {
+	        response.sendRedirect("usuarios_list.jsp");
+	    } else {
+	        // Si login falla, redirigir a login.jsp con error
+	        response.sendRedirect("login.jsp?error=1");
+	    }
+	}
+
+
+	private void registrarUsuario(HttpServletRequest request, HttpServletResponse response)
+			throws ServletException, IOException {
 		// Set the type of the response
 		// response.setContentType("text/html");
 
@@ -126,101 +172,95 @@ public class UsuariosServlet extends HttpServlet {
 			out.print(e.getMessage());
 		}
 	}
-	
-	private void VerRegistros(HttpServletRequest request, HttpServletResponse response) 
-	        throws ServletException, IOException {
-	    
-	    String action = request.getParameter("accion");
 
-	    if ("Editar".equals(action)) {
-	        List<Cliente> listaUsuarios = new ArrayList<>();
+	private void VerRegistros(HttpServletRequest request, HttpServletResponse response)
+			throws ServletException, IOException {
 
-	        try (Connection conn = Conexion.obtener();
-	             Statement stmt = conn.createStatement();
-	             ResultSet rs = stmt.executeQuery("SELECT id, id_card, nombres_ape, contrasena FROM tblusuario")) {
+		String action = request.getParameter("accion");
 
-	            while (rs.next()) {
-	                Cliente c = new Cliente();
-	                c.setId(rs.getInt("id"));
-	                c.setIdCard(rs.getInt("id_card"));
-	                c.setNombresApe(rs.getString("nombres_ape"));
-	                c.setContrasena(rs.getString("contrasena"));
-	                listaUsuarios.add(c);
-	            }
+		if ("Editar".equals(action)) {
+			List<Cliente> listaUsuarios = new ArrayList<>();
 
-	        } catch (Exception e) {
-	            e.printStackTrace();
-	        }
+			try (Connection conn = Conexion.obtener();
+					Statement stmt = conn.createStatement();
+					ResultSet rs = stmt.executeQuery("SELECT id, id_card, nombres_ape, contrasena FROM tblusuario")) {
 
-	        request.setAttribute("usuarios", listaUsuarios);
-	        RequestDispatcher rd = request.getRequestDispatcher("usuarios_list.jsp");
-	        rd.forward(request, response);
-	    }
+				while (rs.next()) {
+					Cliente c = new Cliente();
+					c.setId(rs.getInt("id"));
+					c.setIdCard(rs.getInt("id_card"));
+					c.setNombresApe(rs.getString("nombres_ape"));
+					c.setContrasena(rs.getString("contrasena"));
+					listaUsuarios.add(c);
+				}
+
+			} catch (Exception e) {
+				e.printStackTrace();
+			}
+
+			request.setAttribute("usuarios", listaUsuarios);
+			RequestDispatcher rd = request.getRequestDispatcher("usuarios_list.jsp");
+			rd.forward(request, response);
+		}
 	}
 
-	
 	private void eliminarUsuario(HttpServletRequest request, HttpServletResponse response)
-	        throws ServletException, IOException {
+			throws ServletException, IOException {
 
-	    String id = request.getParameter("id");
-	    String sql = "DELETE FROM tblusuario WHERE id = ?";
+		String id = request.getParameter("id");
+		String sql = "DELETE FROM tblusuario WHERE id = ?";
 
-	    try (Connection con = Conexion.obtener();
-	         PreparedStatement pStmt = con.prepareStatement(sql)) {
+		try (Connection con = Conexion.obtener(); PreparedStatement pStmt = con.prepareStatement(sql)) {
 
-	        pStmt.setString(1, id);
+			pStmt.setString(1, id);
 
-	        int rowsAffected = pStmt.executeUpdate();
+			int rowsAffected = pStmt.executeUpdate();
 
-	        if (rowsAffected > 0) {
-	            // Redirigir nuevamente a la lista de usuarios
-	            response.sendRedirect("usuarios_list.jsp");
-	        } else {
-	            response.getWriter().println("⚠ No se pudo eliminar el usuario (ID no encontrado).");
-	        }
+			if (rowsAffected > 0) {
+				// Redirigir nuevamente a la lista de usuarios
+				response.sendRedirect("usuarios_list.jsp");
+			} else {
+				response.getWriter().println("⚠ No se pudo eliminar el usuario (ID no encontrado).");
+			}
 
-	    } catch (Exception e) {
-	        throw new ServletException("Error eliminando usuario", e);
-	    }
+		} catch (Exception e) {
+			throw new ServletException("Error eliminando usuario", e);
+		}
 	}
 
-	 
 	private void ActualizarUsuario(HttpServletRequest request, HttpServletResponse response)
-	        throws ServletException, IOException {
+			throws ServletException, IOException {
 
-	    // 1. Obtener parámetros del formulario JSP
-	    String id = request.getParameter("id");
-	    String idCard = request.getParameter("idCard");
-	    String nombresApe = request.getParameter("nombres_ape");
-	    String contrasena = request.getParameter("contrasena");
+		// 1. Obtener parámetros del formulario JSP
+		String id = request.getParameter("id");
+		String idCard = request.getParameter("idCard");
+		String nombresApe = request.getParameter("nombres_ape");
+		String contrasena = request.getParameter("contrasena");
 
-	    // 2. SQL de actualización
-	    String sql = "UPDATE tblusuario SET id_card = ?, nombres_ape = ?, contrasena = ? WHERE id = ?";
+		// 2. SQL de actualización
+		String sql = "UPDATE tblusuario SET id_card = ?, nombres_ape = ?, contrasena = ? WHERE id = ?";
 
-	    try (Connection con = Conexion.obtener();
-	         PreparedStatement pStmt = con.prepareStatement(sql)) {
+		try (Connection con = Conexion.obtener(); PreparedStatement pStmt = con.prepareStatement(sql)) {
 
-	        // 3. Setear valores
-	        pStmt.setString(1, idCard);
-	        pStmt.setString(2, nombresApe);
-	        pStmt.setString(3, contrasena);
-	        pStmt.setString(4, id);
+			// 3. Setear valores
+			pStmt.setString(1, idCard);
+			pStmt.setString(2, nombresApe);
+			pStmt.setString(3, contrasena);
+			pStmt.setString(4, id);
 
-	        // 4. Ejecutar update
-	        int rowsAffected = pStmt.executeUpdate();
+			// 4. Ejecutar update
+			int rowsAffected = pStmt.executeUpdate();
 
-	        if (rowsAffected > 0) {
-	            // 🔄 Después de actualizar, redirige a la acción Editar (listar usuarios)
-	            response.sendRedirect("UsuariosServlet?accion=Editar");
-	        } else {
-	            response.getWriter().println("⚠ No se pudo actualizar el usuario.");
-	        }
+			if (rowsAffected > 0) {
+				// 🔄 Después de actualizar, redirige a la acción Editar (listar usuarios)
+				response.sendRedirect("UsuariosServlet?accion=Editar");
+			} else {
+				response.getWriter().println("⚠ No se pudo actualizar el usuario.");
+			}
 
-	    } catch (Exception e) {
-	        throw new ServletException("Error al actualizar usuario", e);
-	    }
+		} catch (Exception e) {
+			throw new ServletException("Error al actualizar usuario", e);
+		}
 	}
-
-
 
 }

@@ -4,6 +4,8 @@
 <html>
 <head>
 <title>Lista de Usuarios</title>
+<!-- Bootstrap CSS local -->
+    <link rel="stylesheet" href="css/bootstrap.min.css">
 </head>
 <body>
 	<h2>Usuarios Registrados</h2>
@@ -46,5 +48,7 @@
 		}
 		%>
 	</table>
+	<!-- Bootstrap JS local -->
+<script src="js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
